@@ -1,0 +1,248 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  USER
+  DELIVERY_PARTNER
+  ADMIN
+}
+
+enum PartnerStatus {
+  NONE
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum ItemCondition {
+  BRAND_NEW
+  LIKE_NEW
+  GOOD
+  FAIR
+}
+
+enum BookingStatus {
+  PENDING
+  CONFIRMED
+  AWAITING_HANDOVER
+  ACTIVE
+  RETURN_REQUESTED
+  RETURN_IN_PROGRESS
+  RETURNED
+  COMPLETED
+  REJECTED
+  CANCELLED
+  OVERDUE
+  DISPUTED
+}
+
+enum FulfillmentType {
+  SELF_PICKUP
+  DELIVERY
+}
+
+enum DeliveryTaskType {
+  OUTBOUND
+  RETURN
+}
+
+enum DeliveryStatus {
+  AVAILABLE
+  ASSIGNED
+  PICKED_UP
+  IN_TRANSIT
+  DELIVERED
+  FAILED
+  CANCELLED
+}
+
+enum ReportStatus {
+  OPEN
+  INVESTIGATING
+  RESOLVED
+  DISMISSED
+}
+
+model User {
+  id            String        @id @default(uuid())
+  name          String
+  email         String        @unique
+  passwordHash  String
+  phone         String?
+  role          UserRole      @default(USER)
+  partnerStatus PartnerStatus @default(NONE)
+  rating        Float         @default(5.0)
+  ratingCount   Int           @default(0)
+  avatarUrl     String?
+  address       String?
+  isActive      Boolean       @default(true)
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  items           Item[]
+  borrowings      Booking[]      @relation("BorrowerBookings")
+  lendings        Booking[]      @relation("LenderBookings")
+  deliveryTasks   Delivery[]     @relation("PartnerDeliveries")
+  notifications   Notification[]
+  reviewsGiven    Review[]       @relation("ReviewsGiven")
+  reviewsReceived Review[]       @relation("ReviewsReceived")
+  reportsFiled    Report[]       @relation("ReportsFiled")
+  auditLogs       AuditLog[]
+}
+
+model Item {
+  id              String        @id @default(uuid())
+  title           String
+  description     String        @db.Text
+  category        String
+  condition       ItemCondition @default(GOOD)
+  dailyRate       Float         @default(0)
+  securityDeposit Float         @default(0)
+  isFree          Boolean       @default(false)
+  isAvailable     Boolean       @default(true)
+  isRemoved       Boolean       @default(false)
+  address         String
+  handlingNotes   String?       @db.Text
+  ownerId         String
+  owner           User          @relation(fields: [ownerId], references: [id])
+  images          ItemImage[]
+  bookings        Booking[]
+  reports         Report[]
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  @@index([category, isAvailable])
+  @@index([ownerId])
+}
+
+model ItemImage {
+  id        String  @id @default(uuid())
+  itemId    String
+  item      Item    @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  url       String
+  isPrimary Boolean @default(false)
+}
+
+model Booking {
+  id                    String          @id @default(uuid())
+  itemId                String
+  item                  Item            @relation(fields: [itemId], references: [id])
+  lenderId              String
+  lender                User            @relation("LenderBookings", fields: [lenderId], references: [id])
+  borrowerId            String
+  borrower              User            @relation("BorrowerBookings", fields: [borrowerId], references: [id])
+  startDate             DateTime
+  endDate               DateTime
+  totalDays             Int
+  dailyRate             Float
+  deliveryFee           Float           @default(0)
+  securityDeposit       Float           @default(0)
+  totalAmount           Float
+  status                BookingStatus   @default(PENDING)
+  fulfillmentType       FulfillmentType @default(SELF_PICKUP)
+  deliveryAddress       String?
+  notes                 String?         @db.Text
+  pickupOtp             String?
+  returnOtp             String?
+  preConditionNotes     String?         @db.Text
+  preConditionImageUrl  String?
+  postConditionNotes    String?         @db.Text
+  postConditionImageUrl String?
+  deliveries            Delivery[]
+  reviews               Review[]
+  reports               Report[]
+  createdAt             DateTime        @default(now())
+  updatedAt             DateTime        @updatedAt
+
+  @@index([itemId, status, startDate, endDate])
+  @@index([borrowerId])
+  @@index([lenderId])
+}
+
+model Delivery {
+  id                 String           @id @default(uuid())
+  bookingId          String
+  booking            Booking          @relation(fields: [bookingId], references: [id])
+  partnerId          String?
+  partner            User?            @relation("PartnerDeliveries", fields: [partnerId], references: [id])
+  taskType           DeliveryTaskType
+  pickupAddress      String
+  dropoffAddress     String
+  status             DeliveryStatus   @default(AVAILABLE)
+  pickupConfirmedAt  DateTime?
+  dropoffConfirmedAt DateTime?
+  proofImageUrl      String?
+  notes              String?          @db.Text
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
+
+  @@index([status, taskType])
+  @@index([partnerId])
+}
+
+model Notification {
+  id        String    @id @default(uuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id])
+  title     String
+  message   String    @db.Text
+  type      String    @default("INFO")
+  link      String?
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, readAt])
+}
+
+model Review {
+  id                  String   @id @default(uuid())
+  bookingId           String
+  booking             Booking  @relation(fields: [bookingId], references: [id])
+  reviewerId          String
+  reviewer            User     @relation("ReviewsGiven", fields: [reviewerId], references: [id])
+  revieweeId          String
+  reviewee            User     @relation("ReviewsReceived", fields: [revieweeId], references: [id])
+  rating              Int
+  communicationRating Int
+  conditionRating     Int
+  timelinessRating    Int
+  comment             String?  @db.Text
+  createdAt           DateTime @default(now())
+
+  @@unique([bookingId, reviewerId])
+}
+
+model Report {
+  id             String       @id @default(uuid())
+  reporterId     String
+  reporter       User         @relation("ReportsFiled", fields: [reporterId], references: [id])
+  reportedUserId String?
+  itemId         String?
+  item           Item?        @relation(fields: [itemId], references: [id])
+  bookingId      String?
+  booking        Booking?     @relation(fields: [bookingId], references: [id])
+  reason         String
+  description    String       @db.Text
+  status         ReportStatus @default(OPEN)
+  adminNote      String?      @db.Text
+  resolvedBy     String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+}
+
+model AuditLog {
+  id          String   @id @default(uuid())
+  actorUserId String
+  actor       User     @relation(fields: [actorUserId], references: [id])
+  action      String
+  entityType  String
+  entityId    String
+  metadata    Json?
+  createdAt   DateTime @default(now())
+}

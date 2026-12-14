@@ -7,7 +7,6 @@ const api = axios.create({
   }
 });
 
-// Attach JWT token from localStorage to every outgoing request
 api.interceptors.request.use(
   (config) => {
     const token = localStorage.getItem('sharesphere_token');
@@ -19,13 +18,12 @@ api.interceptors.request.use(
   (error) => Promise.reject(error)
 );
 
-// Intercept 401 Unauthorized errors
 api.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error.response && error.response.status === 401) {
-      // Clear token if expired or invalid
       localStorage.removeItem('sharesphere_token');
+      window.dispatchEvent(new CustomEvent('sharesphere:unauthorized'));
     }
     return Promise.reject(error);
   }

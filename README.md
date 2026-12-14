@@ -28,10 +28,10 @@ In modern urban residential clusters and university campuses, individuals freque
 ## 3. High-Level System Architecture
 
 The application adopts an **N-Tier Client-Server Architecture**:
-1. **Presentation Tier:** React.js Single-Page Application (SPA) styled with Tailwind CSS.
-2. **Application Tier:** Java 17+ RESTful API powered by Spring Boot 3.x with Spring Security (stateless JWT), Jakarta Bean Validation, and RBAC authorization.
-3. **Data Tier:** Relational MySQL 8.0 managed via Spring Data JPA (Hibernate) with Flyway automated migrations and pessimistic concurrency locks (`@Lock(LockModeType.PESSIMISTIC_WRITE)`).
-4. **Third-Party & Media Services:** Cloudinary CDN for condition image hosting and Leaflet/OpenStreetMap for spatial proximity.
+1. **Presentation Tier:** React 18 Single-Page Application (Vite + Tailwind CSS).
+2. **Application Tier:** Node.js 20+ RESTful API powered by Express.js with stateless JWT authentication, RBAC middleware, and transactional booking validation.
+3. **Data Tier:** Relational MySQL 8.0 schema (Prisma ORM ready in `server/prisma/schema.prisma`) with an instant seeded in-memory store for zero-config local development and Jest/Supertest verification.
+4. **Media & Verification Services:** Pre/post condition photo URLs, local/cloud image previews, and 6-digit OTP handover confirmation.
 
 ```
        ┌────────────────────────────────────────────────────────┐
@@ -41,15 +41,15 @@ The application adopts an **N-Tier Client-Server Architecture**:
                                    │ HTTPS / REST (JSON)
                                    ▼
        ┌────────────────────────────────────────────────────────┐
-       │            Backend API (Java / Spring Boot 3)          │
-       │  • Spring Security (JWT)     • Atomic Booking Engine   │
+       │            Backend API (Node.js / Express)             │
+       │  • JWT + RBAC Guards         • Overlap-Safe Booking    │
        │  • Delivery Dispatch Queue   • OTP Handover Validator  │
        └───────────────────────────┬────────────────────────────┘
-                                   │ Spring Data JPA / Hibernate
+                                   │ Prisma ORM / Seeded Store
                                    ▼
        ┌────────────────────────────────────────────────────────┐
        │           Persistence Layer (MySQL 8.0)                │
-       │  Users │ Items │ Bookings │ Deliveries │ ConditionLogs │
+       │  Users │ Items │ Bookings │ Deliveries │ AuditLogs     │
        └────────────────────────────────────────────────────────┘
 ```
 
@@ -173,14 +173,13 @@ To maintain strict modularity, clean Git histories, and prevent merge conflicts 
 ## 7. Local Development Setup Guide
 
 ### Prerequisites
-- **Java Development Kit (JDK)**: v17 LTS or higher
 - **Node.js**: v20.x or higher & **npm**: v10.x or higher
-- **MySQL Server**: v8.0 or Docker installed
+- **MySQL Server**: v8.0 or Docker (optional; backend runs out of the box with its seeded in-memory store or connects to MySQL via `DATABASE_URL`)
 
 ---
 
-### Step 1: Database Setup (MySQL)
-Create a new MySQL database for local development:
+### Step 1: Database Setup (Optional for Local Demo / Required for MySQL Persistence)
+Create a new MySQL database for persistent storage:
 ```sql
 CREATE DATABASE sharesphere_db;
 ```
@@ -188,8 +187,13 @@ CREATE DATABASE sharesphere_db;
 ---
 
 ### Step 2: Backend Setup
-> *The backend module is currently assigned to the Backend Lead for implementation from scratch in `server/`.*
-> *Once the backend scaffolding is pushed, start the service here.*
+```bash
+cd server
+npm install
+cp .env.example .env
+npm run dev
+```
+*Backend REST API will run at `http://localhost:5000` (`GET /health`). Run `npm test` to execute the Jest + Supertest suite.*
 
 ---
 

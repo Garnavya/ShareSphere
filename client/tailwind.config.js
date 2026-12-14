@@ -6,18 +6,26 @@ export default {
   ],
   theme: {
     extend: {
+      fontFamily: {
+        sans: ['Manrope', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+        mono: ['JetBrains Mono', 'ui-monospace', 'monospace'],
+      },
       colors: {
         brand: {
-          50: '#eff6ff',
-          100: '#dbeafe',
-          500: '#3b82f6',
-          600: '#2563eb',
-          700: '#1d4ed8',
-          800: '#1e40af',
-          900: '#1e3a8a',
-        }
-      }
+          50: '#e6f0f8',
+          100: '#cce0f1',
+          500: '#1d65a6',
+          600: '#0f4c81',
+          700: '#0a3861',
+          800: '#082a49',
+          900: '#051c31',
+        },
+        surface: {
+          DEFAULT: 'var(--color-surface)',
+          muted: 'var(--color-surface-muted)',
+        },
+      },
     },
   },
   plugins: [],
-}
+};

@@ -1,16 +1,27 @@
 import React, { useState, useContext } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
 import api from '../services/api';
-import { LogIn, Lock, Mail, AlertCircle, Sparkles } from 'lucide-react';
+import { LogIn, Lock, Mail, AlertCircle, Sparkles, Eye, EyeOff } from 'lucide-react';
+import { Button, Input } from '../components/common/UI';
+
+const DEMO_ACCOUNTS = [
+  { label: 'Priya (Lender)', email: 'priya@sharesphere.local', role: 'Owner of seeded items' },
+  { label: 'Arjun (Borrower)', email: 'arjun@sharesphere.local', role: 'Standard member' },
+  { label: 'Rohan (Partner)', email: 'rohan@sharesphere.local', role: 'Delivery Partner' },
+  { label: 'System Admin', email: 'admin@sharesphere.local', role: 'Governance Console' }
+];
 
 export default function Login() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const { login } = useContext(AuthContext);
   const navigate = useNavigate();
+  const location = useLocation();
+  const redirectTo = location.state?.from || '/dashboard';
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -20,7 +31,13 @@ export default function Login() {
     try {
       const response = await api.post('/auth/login', { email, password });
       login(response.data.token, response.data.user);
-      navigate('/catalog');
+      if (response.data.user?.role === 'ADMIN' && !location.state?.from) {
+        navigate('/admin');
+      } else if (response.data.user?.role === 'DELIVERY_PARTNER' && !location.state?.from) {
+        navigate('/delivery');
+      } else {
+        navigate(redirectTo);
+      }
     } catch (err) {
       setError(err.response?.data?.message || 'Invalid email or password. Please try again.');
     } finally {
@@ -28,106 +45,109 @@ export default function Login() {
     }
   };
 
-  const handleQuickFill = (userEmail, userPass) => {
+  const handleQuickFill = (userEmail) => {
     setEmail(userEmail);
-    setPassword(userPass);
+    setPassword('Password123!');
     setError('');
   };
 
   return (
-    <div className="min-h-[calc(100vh-160px)] flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-md w-full space-y-8 bg-white p-8 rounded-2xl border border-slate-200 shadow-sm">
+    <div className="flex-1 flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8">
+      <div className="max-w-md w-full space-y-6 bg-[var(--color-surface)] p-7 sm:p-8 rounded-2xl border border-[var(--color-border)] shadow-sm">
         <div className="text-center">
-          <div className="inline-flex p-3 rounded-2xl bg-blue-50 text-blue-600 mb-3">
-            <LogIn className="w-6 h-6" />
+          <div className="inline-flex p-3 rounded-2xl bg-[var(--color-primary-soft)] text-[var(--color-primary)] mb-3">
+            <LogIn className="w-6 h-6" aria-hidden="true" />
           </div>
-          <h2 className="text-2xl font-bold text-slate-900">Sign in to ShareSphere</h2>
-          <p className="mt-1 text-sm text-slate-500">Access your borrowed items, listings, and delivery tasks</p>
+          <h1 className="text-2xl font-bold text-[var(--color-fg)]">Sign in to ShareSphere</h1>
+          <p className="mt-1 text-sm text-[var(--color-fg-muted)]">
+            Access your borrowed items, listings, and delivery tasks
+          </p>
         </div>
 
         {error && (
-          <div className="flex items-center gap-2 p-3 bg-red-50 border border-red-200 text-red-700 text-sm rounded-xl">
-            <AlertCircle className="w-5 h-5 flex-shrink-0" />
+          <div
+            role="alert"
+            className="flex items-start gap-2.5 p-3.5 bg-[var(--color-danger-soft)] border border-red-200 text-[var(--color-danger)] text-sm rounded-xl"
+          >
+            <AlertCircle className="w-4 h-4 mt-0.5 flex-shrink-0" aria-hidden="true" />
             <span>{error}</span>
           </div>
         )}
 
-        <form className="mt-6 space-y-4" onSubmit={handleSubmit}>
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
-              Email Address
-            </label>
-            <div className="relative">
-              <Mail className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-              <input
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@domain.com"
-                className="w-full pl-9 pr-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
-            </div>
+        <form className="space-y-4" onSubmit={handleSubmit}>
+          <Input
+            id="login-email"
+            label="Email Address"
+            type="email"
+            name="email"
+            autoComplete="email"
+            required
+            icon={Mail}
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="you@domain.com"
+          />
+
+          <div className="relative">
+            <Input
+              id="login-password"
+              label="Password"
+              type={showPassword ? 'text' : 'password'}
+              name="password"
+              autoComplete="current-password"
+              required
+              icon={Lock}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="Enter your password"
+              className="pr-10"
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((prev) => !prev)}
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
+              className="absolute right-2.5 top-[31px] p-1.5 rounded-lg text-[var(--color-fg-muted)] hover:bg-[var(--color-surface-muted)]"
+            >
+              {showPassword ? (
+                <EyeOff className="w-4 h-4" aria-hidden="true" />
+              ) : (
+                <Eye className="w-4 h-4" aria-hidden="true" />
+              )}
+            </button>
           </div>
 
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
-              Password
-            </label>
-            <div className="relative">
-              <Lock className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-              <input
-                type="password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
-                className="w-full pl-9 pr-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
-            </div>
-          </div>
-
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-xl shadow-md transition disabled:opacity-50 text-sm mt-2"
-          >
-            {loading ? 'Authenticating...' : 'Sign In'}
-          </button>
+          <Button type="submit" disabled={loading} className="w-full py-3">
+            {loading ? 'Signing in...' : 'Sign In'}
+          </Button>
         </form>
 
         {/* Demo Credentials Section */}
-        <div className="mt-6 pt-6 border-t border-slate-100">
-          <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-500 uppercase tracking-wider mb-3">
-            <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-            <span>Quick-Fill Demo Accounts</span>
+        <div className="pt-5 border-t border-[var(--color-border)]">
+          <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--color-fg-muted)] uppercase tracking-wider mb-3">
+            <Sparkles className="w-3.5 h-3.5 text-[var(--color-accent)]" aria-hidden="true" />
+            <span>Quick Fill Demo Accounts</span>
           </div>
-          <div className="grid grid-cols-2 gap-2 text-xs">
-            <button
-              type="button"
-              onClick={() => handleQuickFill('priya@sharesphere.local', 'Password123!')}
-              className="p-2 text-left rounded-lg bg-slate-50 hover:bg-blue-50 border border-slate-200 hover:border-blue-300 transition"
-            >
-              <div className="font-semibold text-slate-800">Priya (Lender)</div>
-              <div className="text-slate-500 truncate">priya@sharesphere.local</div>
-            </button>
-            <button
-              type="button"
-              onClick={() => handleQuickFill('rohan@sharesphere.local', 'Password123!')}
-              className="p-2 text-left rounded-lg bg-slate-50 hover:bg-blue-50 border border-slate-200 hover:border-blue-300 transition"
-            >
-              <div className="font-semibold text-slate-800">Rohan (Partner)</div>
-              <div className="text-slate-500 truncate">rohan@sharesphere.local</div>
-            </button>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+            {DEMO_ACCOUNTS.map((acct) => (
+              <button
+                key={acct.email}
+                type="button"
+                onClick={() => handleQuickFill(acct.email)}
+                className="p-2.5 text-left rounded-xl bg-[var(--color-bg)] hover:bg-[var(--color-primary-soft)] border border-[var(--color-border)] hover:border-[var(--color-primary)] ui-transition"
+              >
+                <div className="font-semibold text-[var(--color-fg)]">{acct.label}</div>
+                <div className="text-[var(--color-fg-subtle)] truncate">{acct.role}</div>
+              </button>
+            ))}
           </div>
         </div>
 
-        <div className="text-center text-xs text-slate-500 pt-2">
-          Don't have an account?{' '}
-          <Link to="/register" className="font-medium text-blue-600 hover:underline">
-            Register now
+        <p className="text-center text-xs text-[var(--color-fg-muted)]">
+          New to ShareSphere?{' '}
+          <Link to="/register" className="font-semibold text-[var(--color-primary)] hover:underline">
+            Register an account
           </Link>
-        </div>
+        </p>
       </div>
     </div>
   );
